@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Investment Growth Calculator</title>
+  <style>
+    :root{
+      --navy:#12284e; --blue:#1f3b82; --teal:#10bcd6;
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --border:#e6e8ef;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:#111827;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    .wrap{max-width:1200px;margin:28px auto;padding:0 16px}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+    .panel-head{background:var(--navy);color:#fff;border-radius:12px 12px 0 0;padding:12px 16px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;justify-content:space-between}
+    .panel-body{padding:16px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:980px){.grid{grid-template-columns:1fr 1fr}}
+    label{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+    .field{position:relative}
+    .unit{position:absolute;right:10px;top:35px;color:#6b7280;font-size:12px}
+    input[type="number"],select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:14px}
+    .helper{font-size:12px;color:#6b7280;margin-top:6px}
+    .input-affix{display:flex;align-items:center;gap:6px}
+    .input-affix .prefix{color:#6b7280;font-size:14px;flex:0 0 auto}
+    .input-affix input{flex:1 1 auto}
+    .kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:70px}
+    .tile .t{font-size:12px;color:#6b7280}
+    .tile .v{font-weight:600}
+    .chart-wrap{width:100%;height:360px}
+    .chart-wrap canvas{width:100% !important;height:100% !important;display:block}
+    table{width:100%;border-collapse:collapse;border:1px solid var(--border)}
+    thead{background:var(--navy);color:#fff}
+    th,td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
+    th{text-align:left;font-weight:600}
+    tbody tr:nth-child(even){background:#f9fafb}
+    .btn{font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid #2a3b60;background:#1f3b82;color:#fff;cursor:pointer}
+    .btn.secondary{border-color:#d1d5db;background:#fff;color:#111827}
+    #err{display:none;background:#fdecea;border:1px solid #f5c6c6;color:#b42318;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+    .avoid-break{break-inside:avoid;page-break-inside:avoid}
+    .break-before{break-before:page;page-break-before:always}
+    .toggle{display:flex;align-items:center;gap:10px;margin-top:8px}
+    .toggle input{width:auto}
+    @media print{
+      @page{size:A4;margin:10mm}
+      html,body{font-size:13px}
+      .wrap{max-width:100%;margin:0;padding:0}
+      .panel-head{padding:8px 10px}
+      .panel-body{padding:10px}
+      .grid{grid-template-columns:1fr 1fr !important;gap:8px}
+      .kpis{grid-template-columns:1fr 1fr;gap:8px}
+      .tile{padding:8px;min-height:auto}
+      input,select{padding:6px;font-size:12px}
+      label{font-size:11px}
+      .chart-wrap{height:260px}
+      .panel{break-inside:avoid;page-break-inside:avoid}
+      .no-print{display:none !important}
+      #page2,#page3{break-before:page;page-break-before:always}
+      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <!-- PAGE 1: INPUTS -->
+    <section class="panel avoid-break" id="page1a">
+      <div class="panel-head">
+        <span>INVESTMENT GROWTH CALCULATOR</span>
+        <div class="no-print" style="display:flex;align-items:center;gap:8px">
+          <button id="dlPdf" class="btn">Download PDF</button>
+          <button id="reset" class="btn secondary">Reset</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="grid">
+          <div class="field">
+            <label>Initial lump sum deposit</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="lumpSum" value="100000" step="100" min="0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Monthly contribution</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="monthly" value="3000" step="50" min="0">
+            </div>
+            <div class="helper">Applied monthly and escalates by the rate below each year.</div>
+          </div>
+
+          <div class="field">
+            <label>Annual increase on monthly contributions</label>
+            <input type="number" id="annualIncrease" value="5" step="0.5" min="0" max="100">
+            <span class="unit">%</span>
+          </div>
+
+          <div class="field">
+            <label>Expected annual return (nominal, compounded monthly, <strong>net of fees</strong>)</label>
+            <input type="number" id="annualReturn" value="10" step="0.1" min="0" max="40">
+            <span class="unit">%</span>
+          </div>
+
+          <div class="field">
+            <label>Investment term</label>
+            <input type="number" id="years" value="20" step="1" min="1" max="60">
+            <span class="unit">years</span>
+          </div>
+
+          <div class="field">
+            <label>Inflation (CPI) assumption</label>
+            <input type="number" id="inflation" value="4" step="0.1" min="0" max="30">
+            <span class="unit">%</span>
+            <div class="toggle">
+              <input type="checkbox" id="useReal"/>
+              <label for="useReal" style="margin:0">Show all results in today's money (real terms)</label>
+            </div>
+            <div class="helper">Tick to deflate balances and cash flows by CPI each year. Nominal returns are used for growth; results are converted to real terms.</div>
+          </div>
+        </div>
+        <div id="err" class="avoid-break"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 1: RESULTS -->
+    <section class="panel avoid-break" id="page1b">
+      <div class="panel-head"><span>RESULTS</span></div>
+      <div class="panel-body">
+        <div class="kpis">
+          <div class="tile">
+            <div class="t" id="finalBalanceLabel">Final balance at end of term</div>
+            <div class="v" id="finalBalance">—</div>
+            <div class="t" id="compoundingNote">Monthly compounding assumed</div>
+          </div>
+          <div class="tile">
+            <div class="t" id="totalPrincipalLabel">Total principal paid (lump sum + contributions)</div>
+            <div class="v" id="totalPrincipal">—</div>
+            <div class="t">Sum of all deposits over the term</div>
+          </div>
+        </div>
+        <div class="kpis" style="margin-top:10px">
+          <div class="tile">
+            <div class="t" id="totalInterestLabel">Total interest / growth earned</div>
+            <div class="v" id="totalInterest">—</div>
+            <div class="t">Final balance − total principal</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: CHART -->
+    <section class="panel break-before" id="page2">
+      <div class="panel-head"><span>CHART</span></div>
+      <div class="panel-body">
+        <div class="keep-together">
+          <h4 style="margin:0 0 6px" id="chartTitle">Year-end Balance Over Time</h4>
+          <div class="chart-wrap"><canvas id="balChart"></canvas></div>
+        </div>
+        <div class="helper" style="margin-top:8px" id="chartHelper">
+          Stacked bars show how the balance builds from <em>Principal (lump sum + contributions)</em> and <em>Interest</em> over time.
+        </div>
+        <div class="keep-together" style="margin-top:16px">
+          <h4 style="margin:0 0 6px" id="pieTitle">End-of-term Breakdown</h4>
+          <div class="chart-wrap"><canvas id="pieChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3+: TABLE -->
+    <section class="panel break-before" id="page3">
+      <div class="panel-head"><span>YEARLY FIGURES</span></div>
+      <div class="panel-body">
+        <div style="overflow:auto">
+          <table id="yearTable">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Principal paid this year</th>
+                <th>Interest earned this year</th>
+                <th>Cumulative principal</th>
+                <th>Year-end balance</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function fmtCur(n){
+      try{
+        return new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR",minimumFractionDigits:2,maximumFractionDigits:2}).format(isFinite(n)?n:0);
+      }catch(e){
+        var v = isFinite(n)?n:0; return "R " + (Math.round(v*100)/100).toFixed(2);
+      }
+    }
+    function el(id){ return document.getElementById(id); }
+    var stackedBar = null, pieChart = null;
+
+    function simulate(){
+      var lumpSum = Math.max(parseFloat(el("lumpSum").value)||0, 0);
+      var monthly = Math.max(parseFloat(el("monthly").value)||0, 0);
+      var annualIncrease = Math.max(parseFloat(el("annualIncrease").value)||0, 0) / 100;
+      var annRet = Math.max(parseFloat(el("annualReturn").value)||0, 0) / 100;
+      var years = Math.min(Math.max(parseInt(el("years").value)||1, 1), 60);
+      var infl = Math.max(parseFloat(el("inflation").value)||0, 0) / 100;
+      var useReal = el("useReal").checked;
+      var mRate = Math.pow(1 + annRet, 1/12) - 1;
+
+      var bal = lumpSum;
+      var yearRows = [];
+      var cumPrincipal = lumpSum;
+      var totalPrincipal = lumpSum;
+      var currentMonthly = monthly;
+
+      function deflateFactor(y){ return useReal ? (1 / Math.pow(1 + infl, y)) : 1; }
+
+      for (var y=1; y<=years; y++){
+        var principalThisYear = 0;
+        var interestThisYear = 0;
+        for (var m=1; m<=12; m++){
+          bal += currentMonthly;
+          principalThisYear += currentMonthly;
+          totalPrincipal += currentMonthly;
+          var before = bal;
+          bal *= (1 + mRate);
+          var growth = Math.max(bal - before, 0);
+          interestThisYear += growth;
+        }
+        var nominalEndBal = bal;
+        var nominalPrincipalThisYear = principalThisYear;
+        var nominalInterestThisYear = interestThisYear;
+        var factor = deflateFactor(y);
+        var realEndBal = nominalEndBal * factor;
+        var realPrincipalThisYear = nominalPrincipalThisYear * factor;
+        var realInterestThisYear = nominalInterestThisYear * factor;
+
+        if (useReal){
+          if (y === 1){ cumPrincipal = lumpSum + realPrincipalThisYear; }
+          else { cumPrincipal = cumPrincipal + realPrincipalThisYear; }
+        } else {
+          cumPrincipal += nominalPrincipalThisYear;
+        }
+
+        yearRows.push({
+          label: "Year " + y,
+          principal: useReal ? realPrincipalThisYear : nominalPrincipalThisYear,
+          interest: useReal ? realInterestThisYear : nominalInterestThisYear,
+          endBal: useReal ? realEndBal : nominalEndBal,
+          cumPrincipal: useReal ? cumPrincipal : totalPrincipal
+        });
+
+        currentMonthly *= (1 + annualIncrease);
+      }
+
+      var last = yearRows[yearRows.length-1];
+      var finalBalance = last.endBal;
+      var totalPrincipalOut = yearRows[yearRows.length-1].cumPrincipal;
+      var totalInterestOut = Math.max(finalBalance - totalPrincipalOut, 0);
+
+      return {
+        rows: yearRows,
+        finalBalance: finalBalance,
+        totalPrincipal: totalPrincipalOut,
+        totalInterest: totalInterestOut,
+        useReal: useReal
+      };
+    }
+
+    function render(){
+      var res = simulate();
+      if (!res) return;
+      el("finalBalance").textContent = fmtCur(res.finalBalance);
+      el("totalPrincipal").textContent = fmtCur(res.totalPrincipal);
+      el("totalInterest").textContent = fmtCur(res.totalInterest);
+      el("finalBalanceLabel").textContent = res.useReal ? "Final balance at end of term (today's money)" : "Final balance at end of term";
+      el("totalPrincipalLabel").textContent = res.useReal ? "Total principal paid — in today's money" : "Total principal paid (lump sum + contributions)";
+      el("totalInterestLabel").textContent = res.useReal ? "Total real growth (after inflation)" : "Total interest / growth earned";
+      el("chartTitle").textContent = res.useReal ? "Year-end Balance Over Time (today's money)" : "Year-end Balance Over Time";
+      el("pieTitle").textContent = res.useReal ? "End-of-term Breakdown (today's money)" : "End-of-term Breakdown";
+      el("chartHelper").innerHTML = res.useReal
+        ? "Stacked bars show the <em>real</em> balance after deflating by CPI each year. Nominal returns are converted to today's rands."
+        : "Stacked bars show how the balance builds from <em>Principal (lump sum + contributions)</em> and <em>Interest</em> over time.";
+
+      var tbody = document.querySelector("#yearTable tbody");
+      tbody.innerHTML = "";
+      for (var i=0; i<res.rows.length; i++){
+        var r = res.rows[i];
+        var tr = document.createElement("tr");
+        tr.innerHTML =
+          "<td>" + r.label + "</td>" +
+          "<td>" + fmtCur(r.principal) + "</td>" +
+          "<td>" + fmtCur(r.interest) + "</td>" +
+          "<td>" + fmtCur(r.cumPrincipal) + "</td>" +
+          "<td>" + fmtCur(r.endBal) + "</td>";
+        tbody.appendChild(tr);
+      }
+
+      var labels = res.rows.map(function(r){ return r.label; });
+      var principalSeries = res.rows.map(function(r){ return r.cumPrincipal; });
+      var interestSeries = res.rows.map(function(r){ return Math.max(r.endBal - r.cumPrincipal, 0); });
+
+      if (typeof Chart !== "undefined"){
+        var ctxB = document.getElementById("balChart").getContext("2d");
+        if (stackedBar && stackedBar.destroy) stackedBar.destroy();
+        stackedBar = new Chart(ctxB, {
+          type: "bar",
+          data: {
+            labels: labels,
+            datasets: [
+              { label: "Principal (lump + contributions)", data: principalSeries, backgroundColor: "#243f78" },
+              { label: res.useReal ? "Real growth" : "Interest / Growth", data: interestSeries, backgroundColor: "#10bcd6" }
+            ]
+          },
+          options: {
+            responsive:true, maintainAspectRatio:false,
+            scales:{ x:{ stacked:true }, y:{ stacked:true, ticks:{ callback:function(v){ return new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR",maximumFractionDigits:0}).format(v); } } } },
+            plugins:{ legend:{ display:false } }
+          }
+        });
+
+        var ctxP = document.getElementById("pieChart").getContext("2d");
+        if (pieChart && pieChart.destroy) pieChart.destroy();
+        pieChart = new Chart(ctxP, {
+          type: "pie",
+          data: {
+            labels: ["Principal (lump + contributions)", (res.useReal ? "Real growth" : "Interest / Growth")],
+            datasets: [{ data: [res.totalPrincipal, res.totalInterest], backgroundColor: ["#243f78","#10bcd6"] }]
+          },
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:true, position:"bottom" } } }
+        });
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", function(){
+      document.getElementById("dlPdf").addEventListener("click", function(){ window.print(); });
+      document.getElementById("reset").addEventListener("click", function(){
+        el("lumpSum").value = 100000;
+        el("monthly").value = 3000;
+        el("annualIncrease").value = 5;
+        el("annualReturn").value = 10;
+        el("years").value = 20;
+        el("inflation").value = 4;
+        el("useReal").checked = false;
+        render();
+      });
+      var inputs = document.querySelectorAll("input, select");
+      for (var i=0;i<inputs.length;i++){ inputs[i].addEventListener("input", render); }
+      var ready = setInterval(function(){
+        if (window.Chart){
+          clearInterval(ready);
+          render();
+        }
+      }, 30);
+    });
+  </script>
+</body>
+</html>
